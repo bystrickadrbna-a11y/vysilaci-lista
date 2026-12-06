@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vysílací lišta</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: transparent; }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .bar.live {
+      background: #111827;
+      color: #f9fafb;
+      border-left: 4px solid #ef4444;
+    }
+    .bar.offline {
+      background: #f3f4f6;
+      color: #1f2937;
+      border: 1px solid #d1d5db;
+    }
+    .badge {
+      background: #ef4444;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      margin-right: 8px;
+    }
+    .socials a {
+      color: inherit;
+      font-weight: 600;
+      margin-left: 10px;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div id="widget" class="bar offline">
+    <span>Načítám stav vysílání…</span>
+  </div>
+
+  <script>
+    const MAX_AGE_SECONDS = 120;
+
+    function renderOffline(customTitle, customMessage) {
+      const el = document.getElementById("widget");
+      el.className = "bar offline";
+      el.innerHTML = `
+        <div>
+          <strong>${customTitle || "Právě nevysíláme"}</strong> – ${customMessage || "Další informace najdete na našich sítích."}
+        </div>
+        <div class="socials">
+          <a href="https://www.facebook.com/" target="_blank" rel="noopener">Facebook</a>
+          <a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube</a>
+        </div>
+      `;
+    }
+
+    function renderLive(data) {
+      const el = document.getElementById("widget");
+      el.className = "bar live";
+      el.innerHTML = `
+        <div>
+          <span class="badge">Živě</span>
+          <strong>${data.title || "Vysíláme"}</strong> – ${data.message || ""}
+        </div>
+      `;
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("./status.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const nowSec = Math.floor(Date.now() / 1000);
+        const isFresh = typeof data.updated_at === "number" && (nowSec - data.updated_at) <= MAX_AGE_SECONDS;
+
+        if (data.live === true && isFresh) {
+          renderLive(data);
+        } else {
+          renderOffline(data.offline_title, data.offline_message);
+        }
+      } catch (e) {
+        renderOffline();
+      }
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 20000);
+  </script>
+</body>
+</html>
